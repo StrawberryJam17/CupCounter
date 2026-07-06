@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Учет стаканов/кружек</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            background: #f0f2f5;
+            padding: 20px;
+            color: #333;
+            margin: 0;
+        }
+        .container {
+            max-width: 700px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 { text-align: center; color: #d35400; }
+        p.hint { text-align: center; color: #7f8c8d; margin-bottom: 20px; font-size: 0.9em; }
+
+        input[type="file"] {
+            width: 100%;
+            padding: 15px;
+            border: 2px dashed #ccc;
+            margin-bottom: 20px;
+            cursor: pointer;
+            background: #fafafa;
+            box-sizing: border-box;
+        }
+
+        button.main-btn {
+            padding: 15px;
+            background: #d35400;
+            color: white;
+            border: none;
+            font-size: 18px;
+            cursor: pointer;
+            border-radius: 5px;
+            transition: background 0.3s;
+            width: 100%;
+        }
+        button.main-btn:hover { background: #c0392b; }
+        button.main-btn:disabled { background: #ccc; cursor: not-allowed; }
+
+        /* ГРУППА КНОПОК УПРАВЛЕНИЯ */
+        .controls-group {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 15px;
+            flex-wrap: wrap;
+            width: 100%;
+            box-sizing: border-box;
+            margin-top: 20px;
+        }
+
+        /* Базовые стили для всех кнопок действий */
+        button.delete-btn,
+        button.clear-all-btn,
+        a.download-pdf-btn {
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            white-space: nowrap;
+            color: white;
+            text-decoration: none; /* Убирает подчеркивание у ссылки */
+            display: inline-block;
+        }
+
+        button.delete-btn { background: #e74c3c; }
+        button.delete-btn:hover { background: #c0392b; }
+
+        button.clear-all-btn { background: #c0392b; }
+        button.clear-all-btn:hover { background: #8e2424; }
+
+        a.download-pdf-btn { background: #3498db; }
+        a.download-pdf-btn:hover { background: #2980b9; }
+
+        #result-area {
+            display: none;
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid #eee;
+        }
+
+        img {
+            max-width: 100%;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            margin-top: 10px;
+            display: block;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .stats {
+            display: flex;
+            gap: 15px;
+            margin-top: 15px;
+            justify-content: space-around;
+            flex-wrap: wrap;
+        }
+        .stat-box {
+            text-align: center;
+            padding: 10px;
+            background: #ecf0f1;
+            border-radius: 5px;
+            min-width: 120px;
+            flex: 1;
+        }
+        .stat-value { font-size: 1.8em; font-weight: bold; color: #27ae60; }
+        .stat-label { font-size: 0.85em; color: #555; text-transform: uppercase; }
+
+        .type-badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 4px;
+            color: white;
+            font-size: 0.8em;
+            margin-bottom: 10px;
+        }
+        .badge-video { background: #e74c3c; }
+        .badge-image { background: #2ecc71; }
+
+        .error-msg { color: red; text-align: center; margin-top: 15px; display: none; }
+        .info-box {
+            text-align: center;
+            background: #fff3cd;
+            border: 1px solid #ffeeba;
+            color: #856404;
+            padding: 10px;
+            border-radius: 5px;
+            margin-bottom: 15px;
+            font-size: 0.9em;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Учет стаканов/кружек</h1>
+
+    <div class="info-box">
+        Поддерживаются фото и видео (длительностью не более 5 секунд).
+    </div>
+
+    <p class="hint">Загрузка фото или видео.</p>
+
+    <form id="uploadForm">
+        <input type="file" id="fileInput" name="file" accept="image/*,video/*" required>
+        <button type="submit" class="main-btn" id="processBtn">Запустить подсчет</button>
+    </form>
+
+    <!-- Панель управления -->
+    <div id="delete-controls" style="display: none;">
+        <div class="controls-group">
+
+            <a href="/download-pdf" target="_blank" class="download-pdf-btn">
+                Скачать PDF-отчет
+            </a>
+
+            <button id="deleteBtn" type="button" class="delete-btn">Удалить текущий файл</button>
+
+            <button id="clearAllBtn" type="button" class="clear-all-btn">Очистить всю историю</button>
+        </div>
+    </div>
+
+    <div id="errorBox" class="error-msg"></div>
+
+    <div id="result-area">
+        <h3>Результат обработки</h3>
+        <div id="fileTypeBadge" class="type-badge badge-image">Изображение</div>
+        <div id="videoDurationInfo" style="margin-bottom:10px; display:none; color:#555;"></div>
+        <img id="resultImage" src="" alt="Результат">
+
+        <div class="stats">
+            <div class="stat-box">
+                <div class="stat-label">Найдено стаканов/кружек</div>
+                <div class="stat-value" id="countDisplay">0</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">Время обработки</div>
+                <div class="stat-value" id="timeDisplay">0 сек</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">Дата и время</div>
+                <div class="stat-value"  id="dateDisplay">-</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const form = document.getElementById('uploadForm');
+    const btn = document.getElementById('processBtn');
+    const resultArea = document.getElementById('result-area');
+    const errorBox = document.getElementById('errorBox');
+    const deleteControls = document.getElementById('delete-controls');
+    const deleteBtn = document.getElementById('deleteBtn');
+    let fileInput = document.getElementById('fileInput');
+
+    // Логика удаления одного файла
+    deleteBtn.addEventListener('click', () => {
+        const fullPath = fileInput.value;
+        if (!fullPath) {
+            alert("Сначала нужно загрузить и обработать файл!");
+            return;
+        }
+        const filename = fullPath.split('\\').pop().split('/').pop();
+
+        if(confirm(`Вы уверены, что хотите удалить файл "${filename}"?`)) {
+            fetch('/delete-file', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({filename: filename})
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    resetUI();
+                    alert("Файл успешно удален!");
+                } else {
+                    alert("Ошибка при удалении: " + (data.message || "Неизвестная ошибка"));
+                }
+            })
+            .catch(err => {
+                console.error(err);
+                alert("Ошибка соединения с сервером.");
+            });
+        }
+    });
+
+    function resetUI() {
+        // Пересоздание input для сброса состояния выбора файла
+        const newInput = fileInput.cloneNode(true);
+        fileInput.parentNode.replaceChild(newInput, fileInput);
+        fileInput = newInput;
+
+        btn.disabled = false;
+        btn.textContent = 'Запустить подсчет';
+        resultArea.style.display = 'none';
+        deleteControls.style.display = 'none';
+        errorBox.style.display = 'none';
+        document.getElementById('resultImage').src = '';
+        document.getElementById('countDisplay').textContent = '0';
+        document.getElementById('timeDisplay').textContent = '0 сек';
+        document.getElementById('dateDisplay').textContent = '-';
+        document.getElementById('videoDurationInfo').style.display = 'none';
+    }
+
+    // Отправка на сервер
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const file = fileInput.files[0];
+
+        if (!file) {
+            errorBox.textContent = "Выберите файл!";
+            errorBox.style.display = 'block';
+            return;
+        }
+
+        // Сброс интерфейса перед отправкой
+        errorBox.style.display = 'none';
+        btn.disabled = true;
+        btn.textContent = 'Обработка...';
+        resultArea.style.display = 'none';
+
+        const formData = new FormData();
+        formData.append('file', file);
+
+        try {
+            const response = await fetch('/process', { method: 'POST', body: formData });
+            const data = await response.json();
+
+            if (response.ok && data.status === 'success') {
+                // Заполняем статистику
+                document.getElementById('countDisplay').textContent = data.stats.count;
+                document.getElementById('timeDisplay').textContent = `${data.stats.processing_time_sec} сек`;
+                document.getElementById('dateDisplay').textContent = data.stats.timestamp;
+
+                const img = document.getElementById('resultImage');
+                img.src = data.image_url;
+
+                const badge = document.getElementById('fileTypeBadge');
+                const durationInfo = document.getElementById('videoDurationInfo');
+
+                // Обновление бейджа и информации о видео на основе ответа сервера
+                if (data.stats.file_type === 'video') {
+                    badge.className = 'type-badge badge-video';
+                    badge.textContent = 'Видео (обработано)';
+                    const frames = data.stats.details.total_frames_processed;
+                    durationInfo.textContent = `Обработано кадров: ${frames}`;
+                    durationInfo.style.display = 'block';
+                } else {
+                    badge.className = 'type-badge badge-image';
+                    badge.textContent = 'Изображение';
+                    durationInfo.style.display = 'none';
+                }
+
+                // Вывод результата только когда картинка действительно загрузилась
+                img.onload = () => {
+                    resultArea.style.display = 'block';
+                    deleteControls.style.display = 'flex'; // или block, если нужно
+                    btn.disabled = false;
+                    btn.textContent = 'Запустить подсчет';
+                };
+            } else {
+                // Сюда попадет ошибка "Видео слишком длинное" от сервера
+                throw new Error(data.error || 'Ошибка сервера');
+            }
+        } catch (err) {
+            console.error(err);
+            errorBox.textContent = `Ошибка: ${err.message}`;
+            errorBox.style.display = 'block';
+            btn.disabled = false;
+            btn.textContent = 'Запустить подсчет';
+        }
+    });
+
+    // Очистка всей истории
+    const clearAllBtn = document.getElementById('clearAllBtn');
+    if (clearAllBtn) {
+        clearAllBtn.addEventListener('click', async () => {
+            if (!confirm('Вы уверены, что хотите удалить ВСЮ историю обработки?\nЭто действие нельзя отменить!')) {
+                return;
+            }
+
+            clearAllBtn.disabled = true;
+            clearAllBtn.textContent = 'Очистка...';
+
+            try {
+                const response = await fetch('/clear-all', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'}
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    alert('История успешно очищена!');
+                    resetUI(); // Сбрасываем UI после очистки
+                } else {
+                    alert('Ошибка: ' + (data.message || 'Не удалось очистить историю'));
+                }
+            } catch (err) {
+                console.error(err);
+                alert('Произошла ошибка соединения с сервером.');
+            } finally {
+                clearAllBtn.disabled = false;
+                clearAllBtn.textContent = 'Очистить историю';
+            }
+        });
+    }
+</script>
+</body>
+</html>
