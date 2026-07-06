@@ -249,5 +249,5 @@ def clear_all():
 
 if __name__ == '__main__':
     print("Сервер запущен: http://127.0.0.1:5000")
-    app.run(debug=True)
-    # app.run(debug=False, host='127.0.0.1', port=5000)
+    # app.run(debug=True)
+    app.run(debug=False, host='127.0.0.1', port=5000)
